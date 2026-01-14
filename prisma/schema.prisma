@@ -1,0 +1,228 @@
+// prisma/schema.prisma
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  role      UserRole @default(STAFF)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  // Relation to locations this user can access
+  userLocations UserLocation[]
+  
+  @@map("users")
+}
+
+model Location {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  type        LocationType @default(SHOP)
+  address     String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Relations
+  products        Product[]
+  transactions    Transaction[]
+  stockTransfers  StockTransfer[] @relation("FromLocation")
+  receivedTransfers StockTransfer[] @relation("ToLocation")
+  users           UserLocation[]
+  
+  @@map("locations")
+}
+
+model UserLocation {
+  id         String @id @default(cuid())
+  userId     String
+  user       User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  locationId String
+  location   Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, locationId])
+  @@map("user_locations")
+}
+
+model Product {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  sku         String
+  barcode     String?
+  cost        Decimal? @db.Decimal(10, 2) // Set at the warehouse level
+  price       Decimal  @db.Decimal(10, 2) // Set at the warehouse level
+  stock       Int      @default(0)
+  image       String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // The location where this product instance currently resides
+  locationId String
+  location   Location @relation(fields: [locationId], references: [id])
+  
+  // Relations
+  stockTransfers  StockTransferItem[]
+  transactionItems TransactionItem[]
+  stockReceipts   StockReceiptItem[]
+  
+  @@unique([sku, locationId])
+  @@map("products")
+}
+
+model StockReceipt {
+  id        String   @id @default(cuid())
+  receiptId String   @unique
+  date      DateTime @default(now())
+  notes     String?
+  
+  items     StockReceiptItem[]
+  
+  @@map("stock_receipts")
+}
+
+model StockReceiptItem {
+  id             String @id @default(cuid())
+  stockReceiptId String
+  stockReceipt   StockReceipt @relation(fields: [stockReceiptId], references: [id], onDelete: Cascade)
+  
+  productId      String
+  product        Product @relation(fields: [productId], references: [id])
+  
+  quantity       Int
+  cost           Decimal @db.Decimal(10, 2)
+  price          Decimal @db.Decimal(10, 2)
+  
+  @@map("stock_receipt_items")
+}
+
+model StockTransfer {
+  id          String   @id @default(cuid())
+  transferNumber String @unique
+  transferId  String @unique @default(cuid()) // Unique ID for the transfer
+  status      TransferStatus @default(PENDING)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  fromLocationId String
+  fromLocation   Location @relation("FromLocation", fields: [fromLocationId], references: [id])
+  toLocationId   String
+  toLocation     Location @relation("ToLocation", fields: [toLocationId], references: [id])
+  
+  items       StockTransferItem[]
+  
+  @@map("stock_transfers")
+}
+
+model StockTransferItem {
+  id             String @id @default(cuid())
+  stockTransferId String
+  stockTransfer   StockTransfer @relation(fields: [stockTransferId], references: [id], onDelete: Cascade)
+  
+  productId      String
+  product        Product @relation(fields: [productId], references: [id])
+  
+  quantity       Int
+  // Cost and price are copied from the warehouse product at the time of transfer
+  agreedCost     Decimal @db.Decimal(10, 2)
+  agreedPrice    Decimal @db.Decimal(10, 2)
+  
+  @@map("stock_transfer_items")
+}
+
+model Transaction {
+  id          String   @id @default(cuid())
+  invoiceId   String?  @unique
+  type        TransactionType @default(SALE)
+  total       Decimal  @db.Decimal(10, 2)
+  tax         Decimal  @db.Decimal(10, 2) @default(0)
+  paymentType PaymentType
+  status      TransactionStatus @default(COMPLETED)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  locationId String
+  location   Location @relation(fields: [locationId], references: [id])
+  
+  items       TransactionItem[]
+  journalEntries JournalEntry[]
+  
+  @@map("transactions")
+}
+
+model TransactionItem {
+  id             String @id @default(cuid())
+  transactionId  String
+  transaction    Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  
+  productId      String
+  product        Product @relation(fields: [productId], references: [id])
+  
+  quantity       Int
+  priceAtSale    Decimal @db.Decimal(10, 2) // Snapshot of price at time of sale
+  costAtSale     Decimal @db.Decimal(10, 2) @default(0) // Snapshot of cost at time of sale
+  
+  @@map("transaction_items")
+}
+
+model JournalEntry {
+  id          String   @id @default(cuid())
+  date        DateTime @default(now())
+  description String
+  debit       Decimal  @db.Decimal(15, 2)
+  credit      Decimal  @db.Decimal(15, 2)
+  accountId   String   // Placeholder for a future Account model
+  
+  // Link to the transaction that caused this entry
+  transactionId String?
+  transaction    Transaction? @relation(fields: [transactionId], references: [id])
+  
+  createdAt   DateTime @default(now())
+  
+  @@map("journal_entries")
+}
+
+enum UserRole {
+  ADMIN
+  MANAGER
+  STAFF
+}
+
+enum LocationType {
+  WAREHOUSE
+  SHOP
+}
+
+enum TransferStatus {
+  PENDING
+  APPROVED
+  COMPLETED
+  CANCELLED
+}
+
+enum TransactionType {
+  SALE
+  REFUND
+}
+
+enum PaymentType {
+  CASH
+  CARD
+  MOBILE_PAYMENT
+}
+
+enum TransactionStatus {
+  PENDING
+  COMPLETED
+  CANCELLED
+}

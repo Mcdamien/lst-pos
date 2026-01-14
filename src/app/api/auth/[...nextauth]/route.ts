@@ -33,13 +33,14 @@ const handler = NextAuth({
   callbacks: {
     async jwt({ token, user }) {
       if (user) {
-        token.role = (user as { role: UserRole }).role;
+        // Fix the TypeScript error by explicitly casting to 'unknown' first
+        token.role = (user as unknown as { role: UserRole }).role;
       }
       return token;
     },
     async session({ session, token }) {
       if (session.user) {
-        (session.user as { role: UserRole }).role = token.role as UserRole;
+        (session.user as any).role = token.role;
       }
       return session;
     }

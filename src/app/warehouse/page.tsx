@@ -149,14 +149,15 @@ export default function WarehousePage() {
 
   const selectedCount = Object.keys(selectedForTransfer).length;
 
-  const isAllSelected = products && products.length > 0 && products.every(p => !!selectedForTransfer[p.id]);
+  const isAllSelected = products && products.length > 0 && products.every((p: { id: string }) => !!selectedForTransfer[p.id]);
 
   const toggleAll = () => {
     if (isAllSelected) {
       setSelectedForTransfer({});
     } else if (products) {
       const next: Record<string, number> = {};
-      products.forEach(p => {
+      // Explicitly type the parameter 'p' in the forEach function
+      products.forEach((p: { id: string; stock: number }) => {
         if (p.stock > 0) {
           next[p.id] = 1;
         }
@@ -242,7 +243,7 @@ export default function WarehousePage() {
                     onClick={() => {
                       const next = { ...selectedForTransfer };
                       Object.keys(next).forEach(id => {
-                        const p = products?.find(prod => prod.id === id);
+                        const p = products?.find((prod: { id: string; stock: number }) => prod.id === id);
                         if (p) next[id] = p.stock;
                       });
                       setSelectedForTransfer(next);
@@ -267,7 +268,7 @@ export default function WarehousePage() {
                     </TableHeader>
                     <TableBody>
                       {Object.keys(selectedForTransfer).map(id => {
-                        const product = products?.find(p => p.id === id);
+                        const product = products?.find((p: { id: string; name: string; stock: number }) => p.id === id);
                         if (!product) return null;
                         return (
                           <TableRow key={id}>
@@ -346,7 +347,7 @@ export default function WarehousePage() {
               <TableBody>
                 {isLoading ? (
                   <TableRow><TableCell colSpan={6} className="text-center">Loading...</TableCell></TableRow>
-                ) : products?.map(p => (
+                ) : products?.map((p: { id: string; stock: number; sku: string; name: string; cost: number; price: number }) => (
                   <TableRow key={p.id}>
                     <TableCell>
                       <input 

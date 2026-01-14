@@ -117,13 +117,13 @@ export default function POSPage() {
     queryFn: () => getPharmacyLocation()
   });
 
-  const { data: products } = useQuery({
+  const { data: products } = useQuery<Product[]>({
     queryKey: ['shopInventory', pharmacy?.id],
     queryFn: () => getShopInventory(pharmacy!.id),
     enabled: !!pharmacy,
   });
 
-  const { data: salesHistory } = useQuery({
+  const { data: salesHistory } = useQuery<Sale[]>({
     queryKey: ['salesHistory', pharmacy?.id],
     queryFn: () => getSalesHistory(pharmacy!.id),
     enabled: !!pharmacy,
@@ -138,7 +138,7 @@ export default function POSPage() {
     }
   });
 
-  const filteredProducts = products?.filter(p => 
+  const filteredProducts = products?.filter((p: Product) => 
     p.name.toLowerCase().startsWith(searchTerm.toLowerCase()) || 
     p.sku.toLowerCase().startsWith(searchTerm.toLowerCase())
   );

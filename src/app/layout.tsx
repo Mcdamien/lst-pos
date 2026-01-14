@@ -4,7 +4,7 @@ import { Providers } from './providers'
 
 const inter = Inter({ subsets: ['latin'] })
 
-export const metadata = { title: 'Scalable POS App' }
+export const metadata = { title: 'Yames POS App App' }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
